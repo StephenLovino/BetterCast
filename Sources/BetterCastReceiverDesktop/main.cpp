@@ -3,6 +3,7 @@
 #include <QIcon>
 #include <QProcess>
 #include <QStandardPaths>
+#include <QNetworkProxy>
 #include <QFile>
 #include <QDebug>
 #include "MainWindow.h"
@@ -79,6 +80,17 @@ int main(int argc, char* argv[]) {
     app.setOrganizationName("BetterCast");
     app.setApplicationVersion(QStringLiteral(BC_VERSION_STRING));
     app.setWindowIcon(QIcon(":/appicon.png"));
+
+    // BetterCast only ever talks to LAN peers (receiver TCP 51820, mDNS), so the stream
+    // sockets must never be routed through a proxy. On a machine with a system proxy
+    // configured (Clash/Clash Verge, v2rayN, any WinINET "system proxy" mode), Qt resolves
+    // that proxy for plain QTcpSockets as well: QNativeSocketEngine then refuses to create
+    // the socket with
+    //     "The proxy type is invalid for this operation"
+    // (QNativeSocketEngine can't tunnel), the connect never reaches the wire and the
+    // receiver shows nothing while discovery and the virtual display look fine.
+    // Opting out for the whole process fixes it and is harmless elsewhere.
+    QNetworkProxy::setApplicationProxy(QNetworkProxy(QNetworkProxy::NoProxy));
 
 #ifdef _WIN32
     ensureFirewallRule();
